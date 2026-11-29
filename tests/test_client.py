@@ -76,6 +76,16 @@ class TestKernelClient(TestCase):
         reply = kc.complete("code", reply=True, timeout=TIMEOUT)
         self._check_reply("complete", reply)
 
+    def test_is_complete(self):
+        kc = self.kc
+        msg_id = kc.is_complete("who cares")
+        self.assertIsInstance(msg_id, str)
+        # Drain the first reply to avoid race condition
+        kc._recv_reply(msg_id, timeout=TIMEOUT)
+        # Now test the reply=True convenience path
+        reply = kc.is_complete("code", reply=True, timeout=TIMEOUT)
+        self._check_reply("is_complete", reply)
+
     def test_kernel_info(self):
         kc = self.kc
         msg_id = kc.kernel_info()
@@ -297,6 +307,15 @@ class TestThreadedKernelClient(TestKernelClient):
         kc.shell_channel.msg_recv.wait()
         reply = kc.shell_channel.last_msg
         self._check_reply("complete", reply)
+
+    def test_is_complete(self):
+        kc = self.kc
+        msg_id = kc.is_complete("who cares")
+        self.assertIsInstance(msg_id, str)
+        kc.is_complete("code")
+        kc.shell_channel.msg_recv.wait()
+        reply = kc.shell_channel.last_msg
+        self._check_reply("is_complete", reply)
 
     def test_kernel_info(self):
         kc = self.kc
