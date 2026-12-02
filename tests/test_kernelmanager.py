@@ -429,6 +429,36 @@ class TestAsyncKernelManager:
         assert is_alive is False
         assert async_km.context.closed
 
+    async def test_start_kernel_ready_future_cancelled(self, config):
+        """A `ready` future cancelled by a waiter must not fail the pending call.
+
+        Cancelling a task that awaits a future cancels the future, so any
+        consumer awaiting `km.ready` in a task that gets cancelled would
+        cancel `ready`. The pending start must still report its own outcome
+        instead of raising InvalidStateError.
+        """
+
+        class SlowStartKernelManager(AsyncKernelManager):
+            async def _async_launch_kernel(self, kernel_cmd, **kw):
+                await super()._async_launch_kernel(kernel_cmd, **kw)
+                await asyncio.sleep(0.1)
+
+        async def wait_until_ready(km):
+            await km.ready
+
+        km = SlowStartKernelManager(config=config)
+        start = asyncio.ensure_future(km.start_kernel(stdout=PIPE, stderr=PIPE))
+        await asyncio.sleep(0.01)
+        waiter = asyncio.ensure_future(wait_until_ready(km))
+        await asyncio.sleep(0)
+        waiter.cancel()
+        await asyncio.sleep(0)
+        assert km.ready.cancelled()
+        await start
+        is_alive = await km.is_alive()
+        assert is_alive
+        await km.shutdown_kernel(now=True)
+
     async def test_get_connect_info(self, async_km):
         cinfo = async_km.get_connection_info()
         keys = sorted(cinfo.keys())

@@ -102,17 +102,22 @@ def in_pending_state(method: F) -> F:
         """Create a future for the decorated method."""
         if self._attempted_start or not self._ready:
             self._ready = _get_future()
+        # Track the future this call resolved: it can be replaced by a
+        # concurrent decorated call or cancelled while the method runs
+        # (cancelling a task awaiting a future cancels the future).
+        future = self._ready
         try:
             # call wrapped method, await, and set the result or exception.
             out = await method(self, *args, **kwargs)
             # Add a small sleep to ensure tests can capture the state before done
             await asyncio.sleep(0.01)
-            if self.owns_kernel:
-                self._ready.set_result(None)
+            if self.owns_kernel and not future.done():
+                future.set_result(None)
             return out
         except Exception as e:
-            self._ready.set_exception(e)
-            self.log.exception(self._ready.exception())
+            if not future.done():
+                future.set_exception(e)
+            self.log.exception(e)
             raise e
 
     return t.cast(F, wrapper)
