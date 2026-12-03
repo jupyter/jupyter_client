@@ -4,6 +4,7 @@
 # Distributed under the terms of the Modified BSD License.
 import json
 import os
+from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import pytest
@@ -178,6 +179,17 @@ def test_load_connection_info_with_explicit_ip_without_tempdir(monkeypatch, tmp_
         client.load_connection_info({"transport": "ipc", "ip": ipc_address})
 
     assert client.ip == ipc_address
+
+
+def test_ipc_default_uses_runtime_dir_when_tempdir_is_too_long(monkeypatch, tmp_path):
+    temp_dir = tmp_path / ("long" * 20)
+    temp_dir.mkdir()
+    monkeypatch.setattr(connect.tempfile, "tempdir", str(temp_dir))
+    monkeypatch.setenv("JUPYTER_RUNTIME_DIR", str(tmp_path))
+    monkeypatch.setattr(connect.zmq, "IPC_PATH_MAX_LEN", len(str(tmp_path).encode()) + 40)
+
+    configurable = DummyConfigurable(transport="ipc")
+    assert Path(configurable.ip).parent == tmp_path
 
 
 def test_find_connection_file():
