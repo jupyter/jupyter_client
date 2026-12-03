@@ -3,13 +3,16 @@
 # Copyright (c) Jupyter Development Team.
 # Distributed under the terms of the Modified BSD License.
 import os
+import time
 from threading import Event
 from unittest import TestCase
 
 import pytest
+import zmq
 from IPython.utils.capture import capture_output
 from traitlets import DottedObjectName, Type
 
+from jupyter_client.channels import HBChannel
 from jupyter_client.client import validate_string_dict
 from jupyter_client.kernelspec import KernelSpecManager, NoSuchKernel
 from jupyter_client.manager import KernelManager, start_new_async_kernel, start_new_kernel
@@ -333,3 +336,36 @@ def test_validate_string_dict():
         validate_string_dict(dict(a=1))  # type:ignore
     with pytest.raises(ValueError):
         validate_string_dict({1: "a"})  # type:ignore
+
+
+def test_hb_channel_stop_during_first_socket_creation(monkeypatch):
+    """A stop() during the first _create_socket must not leave the thread spinning.
+
+    Regression test for https://github.com/jupyter/jupyter_client/issues/1167:
+    the thread used to re-arm `_running` after stop() had cleared it and then
+    close and recreate the socket in a tight loop until it died with
+    ZMQError (EMFILE), raising an unhandled exception in the thread.
+    """
+    first_socket = Event()
+    original_create_socket = HBChannel._create_socket
+    calls = 0
+
+    def create_socket(self):
+        nonlocal calls
+        calls += 1
+        original_create_socket(self)
+        if calls == 1:
+            first_socket.set()
+            time.sleep(0.2)  # widen the window so stop() lands in socket creation
+
+    monkeypatch.setattr(HBChannel, "_create_socket", create_socket)
+    # Nothing listens on this address; the channel is stopped right after it
+    # starts, as when a kernel is shut down while it is still starting.
+    ctx = zmq.Context()
+    hb = HBChannel(ctx, address="tcp://127.0.0.1:9")
+    hb.start()
+    assert first_socket.wait(timeout=TIMEOUT)
+    hb.stop()
+    ctx.term()
+    assert calls == 1
+    assert not hb.is_alive()
