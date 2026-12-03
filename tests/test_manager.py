@@ -8,9 +8,30 @@ import tempfile
 from unittest import mock
 
 import pytest
+import zmq
 
 from jupyter_client.kernelspec import KernelSpec
 from jupyter_client.manager import AsyncKernelManager, KernelManager
+
+
+@pytest.mark.skipif(not zmq.has("ipc"), reason="IPC transport is unavailable")
+@pytest.mark.parametrize("connection_file", ["", "kernel.json"])
+def test_ipc_kernel_with_different_cwd(tmp_path, monkeypatch, connection_file):
+    kernel_cwd = tmp_path / "notebook"
+    kernel_cwd.mkdir()
+    monkeypatch.chdir(tmp_path)
+    km = KernelManager(transport="ipc", connection_file=connection_file)
+
+    km.start_kernel(cwd=kernel_cwd)
+    try:
+        kc = km.client()
+        kc.start_channels()
+        try:
+            kc.wait_for_ready(timeout=10)
+        finally:
+            kc.stop_channels()
+    finally:
+        km.shutdown_kernel(now=True)
 
 
 def test_connection_file_real_path():

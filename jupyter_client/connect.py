@@ -18,6 +18,7 @@ import tempfile
 import warnings
 from getpass import getpass
 from typing import TYPE_CHECKING, Any, cast
+from uuid import uuid4
 
 import zmq
 from jupyter_core.paths import jupyter_data_dir, jupyter_runtime_dir, secure_write
@@ -379,12 +380,14 @@ class ConnectionFileMixin(LoggingConfigurable):
 
     def _ip_default(self) -> str:
         if self.transport == "ipc":
-            if self.connection_file:
+            if os.path.isabs(self.connection_file):
                 return os.path.splitext(self.connection_file)[0] + "-ipc"
-            else:
-                return "kernel-ipc"
-        else:
-            return localhost()
+            # An absolute socket path works from both processes' working directories.
+            # Use a short name in the temp directory even when the project path is long.
+            return os.path.abspath(
+                os.path.join(tempfile.gettempdir(), f"kernel-{uuid4().hex[:16]}-ipc")
+            )
+        return localhost()
 
     @observe("ip")
     def _ip_changed(self, change: Any) -> None:
