@@ -167,6 +167,19 @@ def test_load_connection_info():
     assert client.ip == info["ip"]
 
 
+def test_load_connection_info_with_explicit_ip_without_tempdir(monkeypatch, tmp_path):
+    def unavailable_tempdir():
+        raise FileNotFoundError("No writable temporary directory")
+
+    client = KernelClient()
+    ipc_address = str(tmp_path / "kernel-ipc")
+    with monkeypatch.context() as context:
+        context.setattr(connect.tempfile, "gettempdir", unavailable_tempdir)
+        client.load_connection_info({"transport": "ipc", "ip": ipc_address})
+
+    assert client.ip == ipc_address
+
+
 def test_find_connection_file():
     with TemporaryDirectory() as d:
         cf = "kernel.json"
