@@ -387,20 +387,25 @@ class ConnectionFileMixin(LoggingConfigurable):
 
         # An absolute socket path works from both processes' working directories.
         name = f"kernel-{uuid4().hex[:16]}-ipc"
-        prefix = os.path.abspath(os.path.join(tempfile.gettempdir(), name))
         path_limit = zmq.IPC_PATH_MAX_LEN
         max_port = max(len(port_names), *self.ports)
-        if not path_limit or len(f"{prefix}-{max_port}".encode()) <= path_limit:
-            return prefix
+        try:
+            temp_dir = tempfile.gettempdir()
+        except FileNotFoundError:
+            temp_dir = None
+        if temp_dir is not None:
+            prefix = os.path.abspath(os.path.join(temp_dir, name))
+            if not path_limit or len(f"{prefix}-{max_port}".encode()) <= path_limit:
+                return prefix
 
-        # TMPDIR may be too long for a Unix socket even though a JSON file fits there.
+        # The system temp directory may be unavailable or too long for a Unix socket.
         fallback_dirs = [jupyter_runtime_dir()]
         if os.name == "posix":
             fallback_dirs.append("/tmp")  # noqa: S108
         for directory in fallback_dirs:
             prefix = os.path.abspath(os.path.join(directory, name))
             if (
-                len(f"{prefix}-{max_port}".encode()) <= path_limit
+                (not path_limit or len(f"{prefix}-{max_port}".encode()) <= path_limit)
                 and os.path.isdir(directory)
                 and os.access(directory, os.W_OK | os.X_OK)
             ):

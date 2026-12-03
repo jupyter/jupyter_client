@@ -192,6 +192,21 @@ def test_ipc_default_uses_runtime_dir_when_tempdir_is_too_long(monkeypatch, tmp_
     assert Path(configurable.ip).parent == tmp_path
 
 
+def test_ipc_default_uses_runtime_dir_when_tempdir_is_unavailable(monkeypatch, tmp_path):
+    def unavailable_tempdir():
+        raise FileNotFoundError("No writable temporary directory")
+
+    monkeypatch.setenv("JUPYTER_RUNTIME_DIR", str(tmp_path))
+    monkeypatch.setattr(connect.zmq, "IPC_PATH_MAX_LEN", len(str(tmp_path).encode()) + 40)
+
+    configurable = DummyConfigurable(transport="ipc")
+    with monkeypatch.context() as context:
+        context.setattr(connect.tempfile, "gettempdir", unavailable_tempdir)
+        prefix = configurable.ip
+
+    assert Path(prefix).parent == tmp_path
+
+
 def test_find_connection_file():
     with TemporaryDirectory() as d:
         cf = "kernel.json"
