@@ -663,7 +663,7 @@ No merged PRs
 
 ### Maintenance and upkeep improvements
 
-- \[7.x\] Remove deprecated zmq imports [#916](https://github.com/jupyter/jupyter_client/pull/916) ([@blink1073](https://github.com/blink1073))
+- [7.x] Remove deprecated zmq imports [#916](https://github.com/jupyter/jupyter_client/pull/916) ([@blink1073](https://github.com/blink1073))
 
 ### Contributors to this release
 
@@ -719,7 +719,7 @@ No merged PRs
 
 ### Maintenance and upkeep improvements
 
-- \[7.x\] Handle Jupyter Core Warning [#875](https://github.com/jupyter/jupyter_client/pull/875) ([@blink1073](https://github.com/blink1073))
+- [7.x] Handle Jupyter Core Warning [#875](https://github.com/jupyter/jupyter_client/pull/875) ([@blink1073](https://github.com/blink1073))
 - Clean up 7.x workflows [#865](https://github.com/jupyter/jupyter_client/pull/865) ([@blink1073](https://github.com/blink1073))
 
 ### Contributors to this release
