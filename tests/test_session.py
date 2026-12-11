@@ -47,8 +47,6 @@ serializers = [
     ("json", ss.json_packer, ss.json_unpacker),
     ("pickle", ss.pickle_packer, ss.pickle_unpacker),
 ]
-if ss.has_orjson:
-    serializers.append(("orjson", ss.orjson_packer, ss.orjson_unpacker))
 if ss.has_msgpack:
     serializers.append(("msgpack", ss.msgpack_packer, ss.msgpack_unpacker))
 
@@ -563,6 +561,32 @@ def test_pack_unpack(session, packer, pack, unpack, mode):
     assert s.unpack is unpack
     mode_reverse = "unpacker" if mode == "packer" else "packer"
     assert getattr(s, mode_reverse) == packer
+
+
+def test_default_packer_is_json():
+    s = ss.Session()
+    assert s.packer == s.unpacker == "json"
+    assert s.pack is ss.json_packer
+    assert s.unpack is ss.json_unpacker
+
+
+@pytest.mark.parametrize("mode", ["packer", "unpacker"])
+def test_orjson_packer_deprecated(mode):
+    s = ss.Session()
+    with pytest.warns(DeprecationWarning, match="orjson"):
+        s.set_trait(mode, "orjson")
+    # still functional (falls back to json when orjson is not installed)
+    if ss.has_orjson:
+        assert s.pack is ss.orjson_packer
+        assert s.unpack is ss.orjson_unpacker
+    else:
+        assert s.pack is ss.json_packer
+        assert s.unpack is ss.json_unpacker
+    msg = s.msg("execute", content=dict(a=10, b=1.1))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        new_msg = s.deserialize(s.feed_identities(s.serialize(msg, ident=b"foo"))[1])
+    assert new_msg["content"] == msg["content"]
 
 
 def test_message_cls():
