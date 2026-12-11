@@ -7,6 +7,7 @@ import os
 import pathlib
 import signal
 import sys
+from subprocess import Popen
 from typing import TYPE_CHECKING, Any
 
 import zmq
@@ -29,7 +30,7 @@ class LocalProvisioner(KernelProvisionerBase):
     and serve as a reference implementation for other custom provisioners.
     """
 
-    process = None
+    process: "Popen[bytes] | None" = None
     _exit_future = None
     pid = None
     pgid = None
@@ -43,9 +44,9 @@ class LocalProvisioner(KernelProvisionerBase):
 
     async def poll(self) -> int | None:
         """Poll the provisioner."""
-        ret = 0
+        ret: int | None = 0
         if self.process:
-            ret = self.process.poll()  # type:ignore[unreachable]
+            ret = self.process.poll()
         return ret
 
     async def wait(self) -> int | None:
@@ -56,7 +57,7 @@ class LocalProvisioner(KernelProvisionerBase):
             # not alive.  If we find the process is no longer alive, complete
             # its cleanup via the blocking wait().  Callers are responsible for
             # issuing calls to wait() using a timeout (see kill()).
-            while await self.poll() is None:  # type:ignore[unreachable]
+            while await self.poll() is None:
                 await asyncio.sleep(0.1)
 
             # Process is no longer alive, wait and clear
@@ -79,10 +80,10 @@ class LocalProvisioner(KernelProvisionerBase):
         applicable code on Windows in that case.
         """
         if self.process:
-            if signum == signal.SIGINT and sys.platform == "win32":  # type:ignore[unreachable]
+            if signum == signal.SIGINT and sys.platform == "win32":
                 from ..win_interrupt import send_interrupt
 
-                send_interrupt(self.process.win32_interrupt_event)
+                send_interrupt(self.process.win32_interrupt_event)  # type:ignore[attr-defined]
                 return
 
             # Prefer process-group over process
@@ -100,7 +101,7 @@ class LocalProvisioner(KernelProvisionerBase):
     async def kill(self, restart: bool = False) -> None:
         """Kill the provisioner and optionally restart."""
         if self.process:
-            if hasattr(signal, "SIGKILL"):  # type:ignore[unreachable]
+            if hasattr(signal, "SIGKILL"):
                 # If available, give preference to signalling the process-group over `kill()`.
                 try:
                     await self.send_signal(signal.SIGKILL)
@@ -115,7 +116,7 @@ class LocalProvisioner(KernelProvisionerBase):
     async def terminate(self, restart: bool = False) -> None:
         """Terminate the provisioner and optionally restart."""
         if self.process:
-            if hasattr(signal, "SIGTERM"):  # type:ignore[unreachable]
+            if hasattr(signal, "SIGTERM"):
                 # If available, give preference to signalling the process group over `terminate()`.
                 try:
                     await self.send_signal(signal.SIGTERM)
