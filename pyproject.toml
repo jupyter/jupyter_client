@@ -297,4 +297,4 @@ fail-under=90
 exclude = ["docs", "test"]
 
 [tool.repo-review]
-ignore = ["GH102"]
+ignore = ["GH102", "SEC001"]

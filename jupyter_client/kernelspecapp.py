@@ -148,7 +148,7 @@ class InstallKernelSpec(JupyterApp):
         "debug": base_flags["debug"],
     }
 
-    def parse_command_line(self, argv: None | list[str]) -> None:  # type:ignore[override]
+    def parse_command_line(self, argv: list[str] | None) -> None:  # type:ignore[override]
         """Parse the command line args."""
         super().parse_command_line(argv)
         # accept positional arg as profile name
