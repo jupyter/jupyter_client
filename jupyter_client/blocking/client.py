@@ -61,6 +61,7 @@ class BlockingKernelClient(KernelClient):
     execute = reqrep(wrapped, KernelClient.execute)
     history = reqrep(wrapped, KernelClient.history)
     complete = reqrep(wrapped, KernelClient.complete)
+    is_complete = reqrep(wrapped, KernelClient.is_complete)
     inspect = reqrep(wrapped, KernelClient.inspect)
     kernel_info = reqrep(wrapped, KernelClient.kernel_info)
     comm_info = reqrep(wrapped, KernelClient.comm_info)
