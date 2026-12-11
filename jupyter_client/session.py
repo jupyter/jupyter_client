@@ -135,17 +135,27 @@ except ModuleNotFoundError:
 else:
     has_orjson = True
 
+    # Deprecated since 8.11: orjson is no longer used by default, and selecting it
+    # with ``Session.packer = "orjson"`` emits a DeprecationWarning.
+    # Support will be removed in a future release.
+
     def orjson_packer(
         obj: t.Any, *, option: int | None = orjson.OPT_NAIVE_UTC | orjson.OPT_UTC_Z
     ) -> bytes:
-        """Convert a json object to a bytes using orjson with fallback to json_packer."""
+        """Convert a json object to a bytes using orjson with fallback to json_packer.
+
+        .. deprecated:: 8.11
+        """
         try:
             return orjson.dumps(obj, default=json_default, option=option)
         except Exception:
             return json_packer(obj)
 
     def orjson_unpacker(s: str | bytes) -> t.Any:
-        """Convert a json bytes or string to an object using orjson with fallback to json_unpacker."""
+        """Convert a json bytes or string to an object using orjson with fallback to json_unpacker.
+
+        .. deprecated:: 8.11
+        """
         try:
             return orjson.loads(s)
         except Exception:
@@ -351,7 +361,7 @@ class Session(Configurable):
 
     debug : bool
         whether to trigger extra debugging statements
-    packer/unpacker : str : 'orjson', 'json', 'pickle', 'msgpack' or import_string
+    packer/unpacker : str : 'json', 'pickle', 'msgpack' or import_string
         importstrings for methods to serialize message parts.  If just
         'json' or 'pickle', predefined JSON and pickle packers will be used.
         Otherwise, the entire importstring must be used.
@@ -388,26 +398,31 @@ class Session(Configurable):
 
     # serialization traits:
     packer = DottedObjectName(
-        "orjson" if has_orjson else "json",
+        "json",
         config=True,
         help="""The name of the packer for serializing messages.
             Should be one of 'json', 'pickle', or an import name
             for a custom callable serializer.""",
     )
     unpacker = DottedObjectName(
-        "orjson" if has_orjson else "json",
+        "json",
         config=True,
         help="""The name of the unpacker for unserializing messages.
         Only used with custom functions for `packer`.""",
     )
-    pack = Callable(orjson_packer if has_orjson else json_packer)  # the actual packer function
-    unpack = Callable(
-        orjson_unpacker if has_orjson else json_unpacker
-    )  # the actual unpacker function
+    pack = Callable(json_packer)  # the actual packer function
+    unpack = Callable(json_unpacker)  # the actual unpacker function
 
     @observe("packer", "unpacker")
     def _packer_unpacker_changed(self, change: t.Any) -> None:
         new = change["new"].lower()
+        if new == "orjson":
+            warnings.warn(
+                "The 'orjson' packer/unpacker is deprecated since jupyter_client 8.11"
+                " and will be removed in a future release; use 'json' instead.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
         if new == "orjson" and has_orjson:
             self.pack, self.unpack = orjson_packer, orjson_unpacker
         elif new == "json" or new == "orjson":
@@ -542,7 +557,7 @@ class Session(Configurable):
 
         debug : bool
             whether to trigger extra debugging statements
-        packer/unpacker : str : 'orjson', 'json', 'pickle', 'msgpack' or import_string
+        packer/unpacker : str : 'json', 'pickle', 'msgpack' or import_string
             importstrings for methods to serialize message parts.  If just
             'json' or 'pickle', predefined JSON and pickle packers will be used.
             Otherwise, the entire importstring must be used.

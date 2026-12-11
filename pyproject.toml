@@ -74,7 +74,6 @@ docs = [
     "sphinxcontrib-spelling",
     "sphinx-autodoc-typehints",
 ]
-orjson = ["orjson"] # When orjson is installed it will be used for faster pack and unpack
 
 [project.scripts]
 jupyter-kernelspec = "jupyter_client.kernelspecapp:KernelSpecApp.launch_instance"
