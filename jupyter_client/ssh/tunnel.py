@@ -200,7 +200,7 @@ def openssh_tunnel(
     server: str,
     remoteip: str = "127.0.0.1",
     keyfile: str | None = None,
-    password: str | None | bool = None,
+    password: str | bool | None = None,
     timeout: int = 60,
 ) -> int:
     """Create an ssh tunnel using command-line ssh that connects port lport
