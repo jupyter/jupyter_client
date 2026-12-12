@@ -33,6 +33,13 @@ def wrapped(meth: t.Callable, channel: str) -> t.Callable:
 class BlockingKernelClient(KernelClient):
     """A KernelClient with blocking APIs
 
+    By default, ``execute``, ``complete``, ``inspect``, ``history``, ``kernel_info``,
+    ``comm_info`` and ``shutdown`` return a message ID without waiting for a reply.
+    Pass ``reply=True`` to wait for and return the matching reply instead.
+    For example, ``client.complete("pri", reply=True, timeout=5)`` raises
+    :exc:`TimeoutError` if the reply does not arrive within five seconds.
+    The default ``timeout=None`` waits indefinitely for the reply.
+
     ``get_[channel]_msg()`` methods wait for and return messages on channels,
     raising :exc:`queue.Empty` if no message arrives within ``timeout`` seconds.
     """
