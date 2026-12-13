@@ -3,13 +3,17 @@
 # Copyright (c) Jupyter Development Team.
 # Distributed under the terms of the Modified BSD License.
 import os
+from queue import Empty
 from threading import Event
+from types import SimpleNamespace
 from unittest import TestCase
 
 import pytest
 from IPython.utils.capture import capture_output
 from traitlets import DottedObjectName, Type
 
+from jupyter_client import AsyncKernelClient
+from jupyter_client import client as client_module
 from jupyter_client.client import validate_string_dict
 from jupyter_client.kernelspec import KernelSpecManager, NoSuchKernel
 from jupyter_client.manager import KernelManager, start_new_async_kernel, start_new_kernel
@@ -18,6 +22,48 @@ from jupyter_client.threaded import ThreadedKernelClient, ThreadedZMQSocketChann
 TIMEOUT = 60
 
 pjoin = os.path.join
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("shell_responds", "expected_waits"),
+    [(False, [0.05]), (True, [0.05, 0.02])],
+)
+async def test_wait_for_ready_shares_deadline(
+    monkeypatch: pytest.MonkeyPatch,
+    shell_responds: bool,
+    expected_waits: list[float],
+) -> None:
+    elapsed = 0.0
+    waits = []
+    kc = AsyncKernelClient()
+
+    async def shell_msg(timeout: float) -> dict[str, str]:
+        nonlocal elapsed
+        waits.append(timeout)
+        if shell_responds:
+            elapsed += 0.03
+            return {"msg_type": "kernel_info_reply"}
+        elapsed += timeout
+        raise Empty
+
+    async def iopub_msg(timeout: float) -> None:
+        nonlocal elapsed
+        waits.append(timeout)
+        elapsed += timeout
+        raise Empty
+
+    monkeypatch.setattr(
+        client_module, "time", SimpleNamespace(time=lambda: elapsed, monotonic=lambda: elapsed)
+    )
+    monkeypatch.setattr(kc, "kernel_info", lambda: "request")
+    monkeypatch.setattr(kc, "_shell_channel", SimpleNamespace(get_msg=shell_msg))
+    monkeypatch.setattr(kc, "_iopub_channel", SimpleNamespace(get_msg=iopub_msg))
+
+    with pytest.raises(RuntimeError, match="Kernel didn't respond"):
+        await kc.wait_for_ready(timeout=0.05)
+
+    assert waits == pytest.approx(expected_waits)
 
 
 class TestKernelClient(TestCase):

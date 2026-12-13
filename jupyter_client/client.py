@@ -169,7 +169,10 @@ class KernelClient(ConnectionFileMixin):
         """
         if timeout is None:
             timeout = float("inf")
-        abs_timeout = time.time() + timeout
+        deadline = time.monotonic() + timeout
+
+        def remaining() -> float:
+            return max(0, deadline - time.monotonic())
 
         from .manager import KernelManager
 
@@ -178,24 +181,26 @@ class KernelClient(ConnectionFileMixin):
             # so wait for kernel to become responsive to heartbeats
             # before checking for kernel_info reply
             while not await self._async_is_alive():
-                if time.time() > abs_timeout:
+                if not remaining():
                     raise RuntimeError(
                         "Kernel didn't respond to heartbeats in %d seconds and timed out" % timeout
                     )
-                await asyncio.sleep(0.2)
+                await asyncio.sleep(min(0.2, remaining()))
 
         # Wait for kernel info reply on shell channel
         while True:
             self.kernel_info()
             try:
-                msg = await ensure_async(self.shell_channel.get_msg(timeout=1))
+                msg = await ensure_async(self.shell_channel.get_msg(timeout=min(1, remaining())))
             except Empty:
                 pass
             else:
                 if msg["msg_type"] == "kernel_info_reply":
                     # Checking that IOPub is connected. If it is not connected, start over.
                     try:
-                        await ensure_async(self.iopub_channel.get_msg(timeout=0.2))
+                        await ensure_async(
+                            self.iopub_channel.get_msg(timeout=min(0.2, remaining()))
+                        )
                     except Empty:
                         pass
                     else:
@@ -207,7 +212,7 @@ class KernelClient(ConnectionFileMixin):
                 raise RuntimeError(msg)
 
             # Check if current time is ready check time plus timeout
-            if time.time() > abs_timeout:
+            if not remaining():
                 raise RuntimeError("Kernel didn't respond in %d seconds" % timeout)
 
         # Flush IOPub channel
