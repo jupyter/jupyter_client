@@ -198,7 +198,9 @@ class KernelClient(ConnectionFileMixin):
                 if msg["msg_type"] == "kernel_info_reply":
                     # Checking that IOPub is connected. If it is not connected, start over.
                     try:
-                        await ensure_async(self.iopub_channel.get_msg(timeout=min(0.2, remaining())))
+                        await ensure_async(
+                            self.iopub_channel.get_msg(timeout=min(0.2, remaining()))
+                        )
                     except Empty:
                         pass
                     else:
