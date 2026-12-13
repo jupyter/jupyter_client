@@ -125,12 +125,16 @@ class HBChannel(Thread):
 
     async def _async_run(self) -> None:
         """The thread's main activity.  Call start() instead."""
-        self._create_socket()
+        # Mark the channel as running before creating the socket: a stop()
+        # landing during socket creation must not be undone afterwards.
         self._running = True
         self._beating = True
+        self._create_socket()
         assert self.socket is not None
 
-        while self._running:
+        # Also stop looping when _exit is set: stop() may have completed
+        # before this thread ran, leaving _running re-armed.
+        while self._running and not self._exit.is_set():
             if self._pause:
                 # just sleep, and skip the rest of the loop
                 self._exit.wait(self.time_to_dead)
