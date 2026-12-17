@@ -415,6 +415,9 @@ class MultiKernelManager(LoggingConfigurable):
     async def _async_restart_kernel(self, kernel_id: str, now: bool = False) -> None:
         """Restart a kernel by its uuid, keeping the same ports.
 
+        An explicit call does not trigger callbacks registered with
+        :meth:`add_restart_callback`.
+
         Parameters
         ==========
         kernel_id : uuid
@@ -469,7 +472,11 @@ class MultiKernelManager(LoggingConfigurable):
     def add_restart_callback(
         self, kernel_id: str, callback: t.Callable, event: str = "restart"
     ) -> None:
-        """add a callback for the KernelRestarter"""
+        """Register a callback for automatic restarts, not explicit restarts.
+
+        See :meth:`~jupyter_client.manager.KernelManager.add_restart_callback`
+        for callback timing and supported events.
+        """
 
     @kernel_method
     def remove_restart_callback(

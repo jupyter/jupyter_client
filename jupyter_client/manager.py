@@ -317,7 +317,13 @@ class KernelManager(ConnectionFileMixin):
         pass
 
     def add_restart_callback(self, callback: t.Callable, event: str = "restart") -> None:
-        """Register a callback to be called when a kernel is restarted"""
+        """Register a callback with the kernel restarter, if one exists.
+
+        After detecting an unexpected kernel exit, the restarter calls
+        ``"restart"`` callbacks before each automatic restart attempt and
+        ``"dead"`` callbacks when it gives up. An explicit call to
+        :meth:`restart_kernel` does not trigger these callbacks.
+        """
         if self._restarter is None:
             return
         self._restarter.add_callback(callback, event)
@@ -651,6 +657,9 @@ class KernelManager(ConnectionFileMixin):
         self, now: bool = False, newports: bool = False, **kw: t.Any
     ) -> None:
         """Restarts a kernel with the arguments that were used to launch it.
+
+        An explicit call does not trigger callbacks registered with
+        :meth:`add_restart_callback`.
 
         Parameters
         ----------
