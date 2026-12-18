@@ -28,6 +28,22 @@ class DuplicateKernelError(Exception):
     pass
 
 
+def _kernel_coroutine(km: t.Any, name: str) -> t.Callable:
+    """Return the callable to use for ``km.<name>`` from async code.
+
+    Synchronous kernel managers wrap ``<name>`` in ``run_sync``; calling it
+    from a running loop blocks that loop while the work runs on a nested
+    runner thread. When ``km`` has an ``_async_<name>`` counterpart and does
+    not override ``<name>``, use the coroutine function directly so it runs
+    on the current loop. Otherwise (async or custom managers), use ``<name>``.
+    """
+    method = getattr(km, name)
+    async_method = getattr(km, f"_async_{name}", None)
+    if async_method is not None and getattr(type(km), name, None) is getattr(KernelManager, name):
+        return t.cast("t.Callable", async_method)
+    return t.cast("t.Callable", method)
+
+
 def kernel_method(f: t.Callable) -> t.Callable:
     """decorator for proxying MKM.method(kernel_id) to individual KMs by ID"""
 
@@ -320,7 +336,7 @@ class MultiKernelManager(LoggingConfigurable):
         if not km.ready.cancelled() and km.ready.exception():
             self.remove_kernel(kernel_id)
             return
-        stopper = ensure_async(km.shutdown_kernel(now, restart))
+        stopper = ensure_async(_kernel_coroutine(km, "shutdown_kernel")(now, restart))
         fut = asyncio.ensure_future(self._remove_kernel_when_ready(kernel_id, stopper))
         self._pending_kernels[kernel_id] = fut
         # Await the kernel if not using pending kernels.
