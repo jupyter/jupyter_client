@@ -40,8 +40,8 @@ def _kernel_coroutine(km: t.Any, name: str) -> t.Callable:
     method = getattr(km, name)
     async_method = getattr(km, f"_async_{name}", None)
     if async_method is not None and getattr(type(km), name, None) is getattr(KernelManager, name):
-        return async_method  # type:ignore[no-any-return]
-    return method  # type:ignore[no-any-return]
+        return t.cast("t.Callable", async_method)
+    return t.cast("t.Callable", method)
 
 
 def kernel_method(f: t.Callable) -> t.Callable:
