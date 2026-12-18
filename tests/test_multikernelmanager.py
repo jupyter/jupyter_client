@@ -5,10 +5,12 @@ import concurrent.futures
 import os
 import sys
 import sysconfig
+import threading
 import uuid
 from asyncio import ensure_future
 from subprocess import PIPE
 from unittest import TestCase
+from unittest.mock import patch
 
 import pytest
 import zmq
@@ -132,6 +134,27 @@ class TestKernelManager(TestCase):
         self.assertNotIn(kid, km)
         # shutdown again is okay, because we have no kernels
         km.shutdown_all()
+        km.context.destroy(linger=0)
+
+    def test_shutdown_all_no_nested_run_sync(self):
+        """Shutting down a sync-KM kernel from async code must not nest run_sync."""
+        from jupyter_core.utils import _TaskRunner
+
+        km = self._get_tcp_km()
+        kid = km.start_kernel(stdout=PIPE, stderr=PIPE)
+        callers = []
+        orig_run = _TaskRunner.run
+
+        def spy(self, coro):
+            callers.append(threading.current_thread().name)
+            return orig_run(self, coro)
+
+        with patch.object(_TaskRunner, "run", spy):
+            km.shutdown_all(now=True)
+        self.assertNotIn(kid, km)
+        # shutdown_all runs on this thread's loop; the per-kernel shutdown must
+        # not bounce through a nested _TaskRunner thread.
+        self.assertEqual(callers, [])
         km.context.destroy(linger=0)
 
     def test_tcp_cinfo(self):
