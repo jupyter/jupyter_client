@@ -2,17 +2,22 @@
 
 # Copyright (c) Jupyter Development Team.
 # Distributed under the terms of the Modified BSD License.
+import asyncio
 import os
 from threading import Event
 from unittest import TestCase
 
 import pytest
+import zmq
+import zmq.asyncio
 from IPython.utils.capture import capture_output
 from traitlets import DottedObjectName, Type
 
+from jupyter_client.channels import AsyncZMQSocketChannel, ZMQSocketChannel
 from jupyter_client.client import validate_string_dict
 from jupyter_client.kernelspec import KernelSpecManager, NoSuchKernel
 from jupyter_client.manager import KernelManager, start_new_async_kernel, start_new_kernel
+from jupyter_client.session import Session
 from jupyter_client.threaded import ThreadedKernelClient, ThreadedZMQSocketChannel
 
 TIMEOUT = 60
@@ -333,3 +338,52 @@ def test_validate_string_dict():
         validate_string_dict(dict(a=1))  # type:ignore
     with pytest.raises(ValueError):
         validate_string_dict({1: "a"})  # type:ignore
+
+
+@pytest.mark.timeout(5)
+def test_zmq_socket_channel_get_msgs():
+    ctx = zmq.Context()
+    sender = ctx.socket(zmq.PAIR)
+    receiver = ctx.socket(zmq.PAIR)
+    try:
+        receiver.bind("inproc://test-zmq-channel-get-msgs")
+        sender.connect("inproc://test-zmq-channel-get-msgs")
+        session = Session()
+        channel = ZMQSocketChannel(receiver, session)
+
+        assert channel.get_msgs() == []
+
+        session.send(sender, "test_msg_1", content={"index": 1})
+        session.send(sender, "test_msg_2", content={"index": 2})
+
+        msgs = channel.get_msgs()
+        assert [m["content"] for m in msgs] == [{"index": 1}, {"index": 2}]
+        assert channel.get_msgs() == []
+    finally:
+        sender.close(linger=0)
+        receiver.close(linger=0)
+        ctx.term()
+
+
+async def test_async_zmq_socket_channel_get_msgs():
+    ctx = zmq.asyncio.Context()
+    sender = ctx.socket(zmq.PAIR)
+    receiver = ctx.socket(zmq.PAIR)
+    try:
+        receiver.bind("inproc://test-async-zmq-channel-get-msgs")
+        sender.connect("inproc://test-async-zmq-channel-get-msgs")
+        session = Session()
+        channel = AsyncZMQSocketChannel(receiver, session)
+
+        assert await asyncio.wait_for(channel.get_msgs(), timeout=2) == []
+
+        session.send(sender, "test_msg_1", content={"index": 1})
+        session.send(sender, "test_msg_2", content={"index": 2})
+
+        msgs = await asyncio.wait_for(channel.get_msgs(), timeout=2)
+        assert [m["content"] for m in msgs] == [{"index": 1}, {"index": 2}]
+        assert await asyncio.wait_for(channel.get_msgs(), timeout=2) == []
+    finally:
+        sender.close(linger=0)
+        receiver.close(linger=0)
+        ctx.term()
