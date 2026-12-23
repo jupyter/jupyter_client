@@ -50,7 +50,7 @@ following methods and attributes:
 
      Other keys may be added to this later.
 
-   .. method:: do_execute(code, silent, store_history=True, user_expressions=None, allow_stdin=False)
+   .. method:: do_execute(code, silent, store_history=True, user_expressions=None, allow_stdin=False, *, cell_id=None)
 
      Execute user code.
 
@@ -63,6 +63,9 @@ following methods and attributes:
          after the code has run. You can ignore this if you need to.
      :param bool allow_stdin: Whether the frontend can provide input on request
          (e.g. for Python's :func:`raw_input`).
+     :param str cell_id: An identifier for the cell that the code came from,
+         if the frontend provides one. Use it to correlate multiple requests
+         with the same cell; it is ``None`` when the frontend does not send it.
 
      Your method should return a dict containing the fields described in
      :ref:`execution_results`. To display output, it can send messages
@@ -107,7 +110,7 @@ Example
         banner = "Echo kernel - as useful as a parrot"
 
         def do_execute(self, code, silent, store_history=True, user_expressions=None,
-                       allow_stdin=False):
+                       allow_stdin=False, *, cell_id=None):
             if not silent:
                 stream_content = {'name': 'stdout', 'text': code}
                 self.send_response(self.iopub_socket, 'stream', stream_content)
