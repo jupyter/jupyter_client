@@ -118,8 +118,9 @@ class MultiKernelManager(LoggingConfigurable):
 
     @default("context")
     def _context_default(self) -> zmq.Context:
+        context = zmq.Context(io_threads=self.io_threads)
         self._created_context = True
-        return zmq.Context(io_threads=self.io_threads)
+        return context
 
     connection_dir = Unicode("")
     external_connection_dir = Unicode(None, allow_none=True)
@@ -625,8 +626,9 @@ class AsyncMultiKernelManager(MultiKernelManager):
 
     @default("context")
     def _context_default(self) -> zmq.asyncio.Context:
+        context = zmq.asyncio.Context(io_threads=self.io_threads)
         self._created_context = True
-        return zmq.asyncio.Context(io_threads=self.io_threads)
+        return context
 
     start_kernel: t.Callable[..., t.Awaitable] = MultiKernelManager._async_start_kernel  # type:ignore[assignment]
     restart_kernel: t.Callable[..., t.Awaitable] = MultiKernelManager._async_restart_kernel  # type:ignore[assignment]

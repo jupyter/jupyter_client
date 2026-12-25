@@ -9,6 +9,7 @@ import uuid
 from asyncio import ensure_future
 from subprocess import PIPE
 from unittest import TestCase
+from unittest.mock import Mock
 
 import pytest
 import zmq
@@ -44,6 +45,7 @@ def test_shared_context_io_threads(manager_cls, threads):
     manager = manager_cls(config=config)
 
     with manager.context as context:
+        assert manager._created_context
         assert context.get(zmq.IO_THREADS) == (1 if threads is None else threads)
         assert manager.kernel_manager_factory().context is context
 
@@ -53,6 +55,27 @@ def test_shared_context_io_threads_rejects_zero(manager_cls):
     manager = manager_cls()
     with pytest.raises(TraitError):
         manager.io_threads = 0
+
+
+@pytest.mark.parametrize(
+    ("manager_cls", "context_module"),
+    [
+        (MultiKernelManager, zmq),
+        (AsyncMultiKernelManager, zmq.asyncio),
+    ],
+)
+def test_shared_context_creation_failure(manager_cls, context_module, monkeypatch):
+    manager = manager_cls(io_threads=2)
+    constructor = Mock(side_effect=OverflowError("io_threads out of range"))
+    monkeypatch.setattr(context_module, "Context", constructor)
+
+    with pytest.raises(OverflowError, match="io_threads out of range"):
+        _ = manager.context
+
+    # Cleanup must not access the lazy context trait after failed creation.
+    manager.__del__()
+    assert not manager._created_context
+    constructor.assert_called_once_with(io_threads=2)
 
 
 @pytest.mark.parametrize("manager_cls", [MultiKernelManager, AsyncMultiKernelManager])
@@ -85,6 +108,7 @@ def test_shared_context_io_threads_does_not_override_supplied_context(manager_cl
         kernel_manager = manager.kernel_manager_factory()
         assert kernel_manager.context is context
         assert manager.context is context
+        assert not manager._created_context
         assert context.get(zmq.IO_THREADS) == 3
 
 
