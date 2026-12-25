@@ -55,6 +55,47 @@ def test_shared_context_io_threads_rejects_zero(manager_cls):
         manager.io_threads = 0
 
 
+@pytest.mark.parametrize("manager_cls", [MultiKernelManager, AsyncMultiKernelManager])
+@pytest.mark.parametrize("new_threads", [2, 3])
+def test_shared_context_io_threads_recreated(manager_cls, new_threads):
+    manager = manager_cls(io_threads=2)
+
+    with manager.context as old_context:
+        manager.io_threads = new_threads
+        assert old_context.get(zmq.IO_THREADS) == 2
+
+    assert old_context.closed
+    kernel_manager = manager.kernel_manager_factory()
+    with manager.context as new_context:
+        assert new_context is not old_context
+        assert kernel_manager.context is new_context
+        assert new_context.get(zmq.IO_THREADS) == new_threads
+
+
+@pytest.mark.parametrize(
+    ("manager_cls", "context_cls"),
+    [
+        (MultiKernelManager, zmq.Context),
+        (AsyncMultiKernelManager, zmq.asyncio.Context),
+    ],
+)
+def test_shared_context_io_threads_does_not_override_supplied_context(manager_cls, context_cls):
+    with context_cls(io_threads=3) as context:
+        manager = manager_cls(context=context, io_threads=2)
+        kernel_manager = manager.kernel_manager_factory()
+        assert kernel_manager.context is context
+        assert manager.context is context
+        assert context.get(zmq.IO_THREADS) == 3
+
+
+@pytest.mark.parametrize("manager_cls", [MultiKernelManager, AsyncMultiKernelManager])
+def test_shared_context_io_threads_ignored_without_sharing(manager_cls):
+    manager = manager_cls(shared_context=False, io_threads=2)
+    kernel_manager = manager.kernel_manager_factory()
+    with kernel_manager.context as context:
+        assert context.get(zmq.IO_THREADS) == 1
+
+
 async def now(awaitable):
     """Use this function ensure that this awaitable
     happens before other awaitables defined after it.

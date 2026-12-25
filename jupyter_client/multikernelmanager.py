@@ -97,7 +97,12 @@ class MultiKernelManager(LoggingConfigurable):
     io_threads = Int(
         1,
         min=1,
-        help="Number of ZeroMQ I/O threads for a shared context created by this manager.",
+        help=(
+            "Number of ZeroMQ I/O threads for the shared context created by this manager. "
+            "Set before context creation; changes apply only when a context is created or "
+            "recreated. Ignored when shared_context is False or while a supplied context "
+            "is in use."
+        ),
     ).tag(config=True)
 
     context = Instance("zmq.Context")
