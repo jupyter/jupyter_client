@@ -14,7 +14,7 @@ from functools import wraps
 from pathlib import Path
 
 import zmq
-from traitlets import Any, Bool, Dict, DottedObjectName, Instance, Unicode, default, observe
+from traitlets import Any, Bool, Dict, DottedObjectName, Instance, Int, Unicode, default, observe
 from traitlets.config.configurable import LoggingConfigurable
 from traitlets.utils.importstring import import_item
 
@@ -94,6 +94,17 @@ class MultiKernelManager(LoggingConfigurable):
         help="Share a single zmq.Context to talk to all my kernels",
     ).tag(config=True)
 
+    io_threads = Int(
+        1,
+        min=1,
+        help=(
+            "Number of ZeroMQ I/O threads for the shared context created by this manager. "
+            "Set before context creation; changes apply only when a context is created or "
+            "recreated. Ignored when shared_context is False or while a supplied context "
+            "is in use."
+        ),
+    ).tag(config=True)
+
     context = Instance("zmq.Context")
 
     _created_context = Bool(False)
@@ -107,8 +118,9 @@ class MultiKernelManager(LoggingConfigurable):
 
     @default("context")
     def _context_default(self) -> zmq.Context:
+        context = zmq.Context(io_threads=self.io_threads)
         self._created_context = True
-        return zmq.Context()
+        return context
 
     connection_dir = Unicode("")
     external_connection_dir = Unicode(None, allow_none=True)
@@ -614,8 +626,9 @@ class AsyncMultiKernelManager(MultiKernelManager):
 
     @default("context")
     def _context_default(self) -> zmq.asyncio.Context:
+        context = zmq.asyncio.Context(io_threads=self.io_threads)
         self._created_context = True
-        return zmq.asyncio.Context()
+        return context
 
     start_kernel: t.Callable[..., t.Awaitable] = MultiKernelManager._async_start_kernel  # type:ignore[assignment]
     restart_kernel: t.Callable[..., t.Awaitable] = MultiKernelManager._async_restart_kernel  # type:ignore[assignment]
