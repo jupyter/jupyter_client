@@ -14,6 +14,7 @@ import pytest
 import zmq
 from jupyter_core import paths
 from tornado.testing import AsyncTestCase, gen_test
+from traitlets import TraitError
 from traitlets.config.loader import Config
 
 from jupyter_client import AsyncKernelManager, KernelManager
@@ -32,6 +33,26 @@ from .utils import (
 TIMEOUT = 90
 
 is_freethreaded = bool(sysconfig.get_config_var("Py_GIL_DISABLED"))
+
+
+@pytest.mark.parametrize("manager_cls", [MultiKernelManager, AsyncMultiKernelManager])
+@pytest.mark.parametrize("threads", [None, 2])
+def test_shared_context_io_threads(manager_cls, threads):
+    config = Config()
+    if threads is not None:
+        config.MultiKernelManager.io_threads = threads
+    manager = manager_cls(config=config)
+
+    with manager.context as context:
+        assert context.get(zmq.IO_THREADS) == (1 if threads is None else threads)
+        assert manager.kernel_manager_factory().context is context
+
+
+@pytest.mark.parametrize("manager_cls", [MultiKernelManager, AsyncMultiKernelManager])
+def test_shared_context_io_threads_rejects_zero(manager_cls):
+    manager = manager_cls()
+    with pytest.raises(TraitError):
+        manager.io_threads = 0
 
 
 async def now(awaitable):
