@@ -575,7 +575,7 @@ Execution results
 Message type: ``execute_reply``::
 
     content = {
-      # One of: 'ok' OR 'error' OR 'aborted'
+      # 'ok' or 'error'. Kernels may still send the deprecated 'aborted'.
       'status' : str,
 
       # The global kernel counter that increases by one with each request that
@@ -584,6 +584,23 @@ Message type: ``execute_reply``::
       # be the current value of the counter in the kernel.
       'execution_count' : int,
     }
+
+For example, if a request fails with ``stop_on_error=True``, a subsequent
+queued request may be cancelled before its code runs. The kernel can report
+that cancellation with the following ``execute_reply`` content::
+
+    {
+        'status': 'error',
+        'execution_count': 3,
+        'ename': 'Aborted',
+        'evalue': 'Execution cancelled because a previous request failed.',
+        'traceback': [],
+    }
+
+Here the execution counter was 3 when the kernel cancelled the request.
+The error name and message are examples, not prescribed values. Clients may
+also receive the deprecated ``status='aborted'`` without error details
+(see :ref:`request_reply`).
 
 When status is 'ok', the following extra fields are present::
 
