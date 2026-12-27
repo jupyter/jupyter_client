@@ -15,6 +15,7 @@ import os
 import socket
 import stat
 import tempfile
+import uuid
 import warnings
 from getpass import getpass
 from typing import TYPE_CHECKING, Any, cast
@@ -380,9 +381,10 @@ class ConnectionFileMixin(LoggingConfigurable):
     def _ip_default(self) -> str:
         if self.transport == "ipc":
             if self.connection_file:
-                return os.path.splitext(self.connection_file)[0] + "-ipc"
+                connection_file = os.path.abspath(self.connection_file)
+                return os.path.splitext(connection_file)[0] + "-ipc"
             else:
-                return "kernel-ipc"
+                return os.path.join(tempfile.gettempdir(), f"kernel-{uuid.uuid4().hex[:12]}-ipc")
         else:
             return localhost()
 
