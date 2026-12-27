@@ -73,6 +73,22 @@ sample_info_kn: dict = dict(
 )
 
 
+def test_ipc_default_ip_is_absolute_and_unique():
+    first = KernelManager(transport="ipc")
+    second = KernelManager(transport="ipc")
+
+    assert os.path.isabs(first.ip)
+    assert first.ip.endswith("-ipc")
+    assert first.ip != second.ip
+
+
+def test_ipc_default_ip_is_absolute_for_relative_connection_file(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    km = KernelManager(transport="ipc", connection_file="kernel.json")
+
+    assert km.ip == str(tmp_path / "kernel-ipc")
+
+
 def test_write_connection_file():
     with TemporaryDirectory() as d:
         cf = os.path.join(d, "kernel.json")
