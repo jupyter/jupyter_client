@@ -11,6 +11,7 @@ import sys
 import sysconfig
 import time
 from subprocess import PIPE
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from jupyter_core import paths
@@ -18,6 +19,7 @@ from traitlets.config.loader import Config
 
 from jupyter_client import AsyncKernelManager, KernelManager
 from jupyter_client.manager import _ShutdownStatus, start_new_async_kernel, start_new_kernel
+from jupyter_client.provisioning import KernelProvisionerBase
 
 from .utils import AsyncKMSubclass, SyncKMSubclass
 
@@ -105,6 +107,37 @@ def async_km(request, config):
 def async_km_subclass(config):
     km = AsyncKMSubclass(config=config)
     return km
+
+
+@pytest.mark.parametrize(
+    "poll_result", [0, None, asyncio.TimeoutError], ids=["exited", "running", "timeout"]
+)
+async def test_shutdown_kernel_rechecks_process_after_kill_timeout(
+    monkeypatch, caplog, poll_result
+):
+    km = AsyncKernelManager()
+    provisioner = Mock(spec=KernelProvisionerBase)
+    provisioner.has_process = True
+    if poll_result is asyncio.TimeoutError:
+        provisioner.poll.side_effect = poll_result
+    else:
+        provisioner.poll.return_value = poll_result
+    km.provisioner = provisioner
+
+    monkeypatch.setattr(km, "_async_interrupt_kernel", AsyncMock())
+    monkeypatch.setattr(km, "_async_wait", AsyncMock(side_effect=asyncio.TimeoutError))
+
+    await km.shutdown_kernel(now=True)
+
+    provisioner.kill.assert_awaited_once()
+    provisioner.poll.assert_awaited_once()
+    provisioner.cleanup.assert_awaited_once()
+    if poll_result == 0:
+        provisioner.wait.assert_awaited_once()
+        assert "Wait for final termination of kernel timed out" not in caplog.text
+    else:
+        provisioner.wait.assert_not_awaited()
+        assert "Wait for final termination of kernel timed out" in caplog.text
 
 
 class TestKernelManagerShutDownGracefully:
