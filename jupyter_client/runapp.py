@@ -5,12 +5,13 @@
 from __future__ import annotations
 
 import atexit
+import math
 import signal
 import sys
 import typing as t
 
 from jupyter_core.application import JupyterApp, base_aliases, base_flags
-from traitlets import Any, Dict, Float
+from traitlets import Any, Dict, Float, TraitError, validate
 from traitlets.config import catch_config_error
 
 from . import __version__
@@ -29,6 +30,7 @@ flags.update(frontend_flags_dict)
 aliases = dict(base_aliases)
 # start with mixin frontend flags
 frontend_aliases_dict = dict(app_aliases)
+frontend_aliases_dict["output-timeout"] = "RunApp.output_timeout"
 # load updated frontend flags into full dict
 aliases.update(frontend_aliases_dict)
 
@@ -59,6 +61,29 @@ class RunApp(JupyterApp, JupyterConsoleApp):
         before being presumed dead.
         """,
     )
+    output_timeout = Float(
+        OUTPUT_TIMEOUT,
+        min=0,
+        allow_none=True,
+        config=True,
+        help="""Timeout for waiting for output from code execution (in seconds).
+
+        Set to None to disable the output timeout (0 checks immediately without
+        waiting).
+        """,
+    )
+
+    @validate("output_timeout")
+    def _validate_output_timeout(self, proposal: dict[str, t.Any]) -> float | None:
+        """Validate that output_timeout is finite when set."""
+        value: float | None = proposal["value"]
+        if value is not None and not math.isfinite(value):
+            msg = (
+                f"output_timeout must be a finite non-negative number or None, got {value!r}. "
+                "Use None to disable the output timeout."
+            )
+            raise TraitError(msg)
+        return value
 
     def parse_command_line(self, argv: list[str] | None = None) -> None:
         """Parse the command line arguments."""
@@ -93,7 +118,9 @@ class RunApp(JupyterApp, JupyterConsoleApp):
                 self.log.debug("jupyter run: executing `%s`", filename)
                 with open(filename) as fp:
                     code = fp.read()
-                    reply = self.kernel_client.execute_interactive(code, timeout=OUTPUT_TIMEOUT)
+                    reply = self.kernel_client.execute_interactive(
+                        code, timeout=self.output_timeout
+                    )
                     return_code = 0 if reply["content"]["status"] == "ok" else 1
                     if return_code:
                         msg = f"jupyter-run error running '{filename}'"
@@ -101,7 +128,7 @@ class RunApp(JupyterApp, JupyterConsoleApp):
         else:
             self.log.debug("jupyter run: executing from stdin")
             code = sys.stdin.read()
-            reply = self.kernel_client.execute_interactive(code, timeout=OUTPUT_TIMEOUT)
+            reply = self.kernel_client.execute_interactive(code, timeout=self.output_timeout)
             return_code = 0 if reply["content"]["status"] == "ok" else 1
             if return_code:
                 msg = "jupyter-run error running 'stdin'"
