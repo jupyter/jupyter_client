@@ -615,6 +615,10 @@ class KernelManager(ConnectionFileMixin):
         2. If that fails, the kernel is shutdown forcibly by sending it
            a signal.
 
+        If the kernel still appears to be running after the final wait,
+        this method logs a warning and continues with cleanup. Use
+        :meth:`is_alive` to check whether the kernel has exited.
+
         Parameters
         ----------
         now : bool
@@ -720,13 +724,22 @@ class KernelManager(ConnectionFileMixin):
             try:
                 await asyncio.wait_for(self._async_wait(), timeout=5.0)
             except asyncio.TimeoutError:
-                # Wait timed out, just log warning but continue - not much more we can do.
-                self.log.warning("Wait for final termination of kernel timed out - continuing...")
-                pass
-            else:
-                # Process is no longer alive, wait and clear
-                if self.has_kernel:
-                    await self.provisioner.wait()
+                # The timeout can fire before the last poll sees the kernel exit,
+                # for example if the event loop was stalled. Bound the recheck
+                # because a custom provisioner can take time to respond.
+                try:
+                    alive = await asyncio.wait_for(self._async_is_alive(), timeout=0.1)
+                except asyncio.TimeoutError:
+                    alive = True
+                if alive:
+                    self.log.warning(
+                        "Wait for final termination of kernel timed out - continuing..."
+                    )
+                    return
+
+            # Process is no longer alive, wait and clear
+            if self.has_kernel:
+                await self.provisioner.wait()
 
     _kill_kernel = run_sync(_async_kill_kernel)
 
