@@ -339,7 +339,7 @@ class KernelSpecManager(LoggingConfigurable):
             specs = self.find_kernel_specs()
         finally:
             self.ensure_native_kernel = save_native
-        spec_dir = specs[name]
+        spec_dir = specs[name.lower()]
         self.log.debug("Removing %s", spec_dir)
         if os.path.islink(spec_dir):
             os.remove(spec_dir)
