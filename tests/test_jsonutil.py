@@ -38,6 +38,11 @@ def test_parse_date_invalid():
     assert jsonutil.parse_date("invalid-date") == "invalid-date"
 
 
+@pytest.mark.parametrize("value", ["2025-02-29T12:00:00Z", "9999-12-31T24:00:00Z"])
+def test_invalid_calendar_values_survive_extraction(value):
+    assert jsonutil.extract_dates({"label": value}) == {"label": value}
+
+
 def test_parse_date_valid():
     ref = REFERENCE_DATETIME
     timestamp = "2013-07-03T16:34:52.249482Z"
