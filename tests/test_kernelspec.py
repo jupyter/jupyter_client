@@ -126,6 +126,11 @@ class KernelSpecTests(unittest.TestCase):
         path = self.ksm.remove_kernel_spec("sample")
         self.assertEqual(path, self.sample_kernel_dir)
 
+    def test_remove_kernel_spec_mixed_case(self):
+        self.assertEqual(self.ksm.get_kernel_spec("Sample").resource_dir, self.sample_kernel_dir)
+        self.assertEqual(self.ksm.remove_kernel_spec("Sample"), self.sample_kernel_dir)
+        self.assertFalse(os.path.exists(self.sample_kernel_dir))
+
     def test_remove_kernel_spec_app(self):
         p = Popen(
             [
