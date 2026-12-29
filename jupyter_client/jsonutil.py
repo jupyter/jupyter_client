@@ -63,7 +63,10 @@ def parse_date(s: str | None) -> Union[str, datetime] | None:
         return s
     m = ISO8601_PAT.match(s)
     if m:
-        dt = _dateutil_parse(s)
+        try:
+            dt = _dateutil_parse(s)
+        except (ValueError, OverflowError):
+            return s
         return _ensure_tzinfo(dt)
     return s
 
