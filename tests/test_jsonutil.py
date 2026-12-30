@@ -2,10 +2,9 @@
 
 # Copyright (c) Jupyter Development Team.
 # Distributed under the terms of the Modified BSD License.
-import datetime
 import json
 import numbers
-from datetime import timedelta
+from datetime import date, datetime, timedelta
 from unittest import mock
 
 import pytest
@@ -14,7 +13,7 @@ from dateutil.tz import tzlocal, tzoffset
 from jupyter_client import jsonutil
 from jupyter_client.session import utcnow
 
-REFERENCE_DATETIME = datetime.datetime(2013, 7, 3, 16, 34, 52, 249482, tzlocal())
+REFERENCE_DATETIME = datetime(2013, 7, 3, 16, 34, 52, 249482, tzlocal())
 
 
 class MyInt:
@@ -43,7 +42,7 @@ def test_parse_date_valid():
     ref = REFERENCE_DATETIME
     timestamp = "2013-07-03T16:34:52.249482Z"
     parsed = jsonutil.parse_date(timestamp)
-    assert isinstance(parsed, datetime.datetime)
+    assert isinstance(parsed, datetime)
 
 
 def test_parse_date_from_naive():
@@ -53,7 +52,7 @@ def test_parse_date_from_naive():
     with pytest.deprecated_call(match="Interpreting naive datetime as local"):
         parsed = jsonutil.parse_date(timestamp)
 
-    assert isinstance(parsed, datetime.datetime)
+    assert isinstance(parsed, datetime)
     assert parsed.tzinfo is not None
     assert parsed.tzinfo.utcoffset(ref) == tzlocal().utcoffset(ref)
     assert parsed == ref
@@ -66,7 +65,7 @@ def test_extract_date_from_naive():
     with pytest.deprecated_call(match="Interpreting naive datetime as local"):
         extracted = jsonutil.extract_dates(timestamp)
 
-    assert isinstance(extracted, datetime.datetime)
+    assert isinstance(extracted, datetime)
     assert extracted.tzinfo is not None
     assert extracted.tzinfo.utcoffset(ref) == tzlocal().utcoffset(ref)
     assert extracted == ref
@@ -77,7 +76,7 @@ def test_extract_dates_from_str():
     timestamp = "2013-07-03T16:34:52.249482Z"
     extracted = jsonutil.extract_dates(timestamp)
 
-    assert isinstance(extracted, datetime.datetime)
+    assert isinstance(extracted, datetime)
     assert extracted.tzinfo is not None
     assert extracted.tzinfo.utcoffset(ref) == timedelta(0)
 
@@ -93,7 +92,7 @@ def test_extract_dates_from_list():
     ]
     extracted = jsonutil.extract_dates(timestamps)
     for dt in extracted:
-        assert isinstance(dt, datetime.datetime)
+        assert isinstance(dt, datetime)
         assert dt.tzinfo is not None
 
     assert extracted[0].tzinfo.utcoffset(ref) == timedelta(0)
@@ -115,7 +114,7 @@ def test_extract_dates_from_dict():
     extracted = jsonutil.extract_dates(timestamps)
     for k in extracted:
         dt = extracted[k]
-        assert isinstance(dt, datetime.datetime)
+        assert isinstance(dt, datetime)
         assert dt.tzinfo is not None
 
     assert extracted[0].tzinfo.utcoffset(ref) == timedelta(0)
@@ -130,18 +129,18 @@ def test_parse_ms_precision():
     digits = "1234567890"
 
     parsed = jsonutil.parse_date(base + "Z")
-    assert isinstance(parsed, datetime.datetime)
+    assert isinstance(parsed, datetime)
     for i in range(len(digits)):
         ts = base + "." + digits[:i]
         parsed = jsonutil.parse_date(ts + "Z")
         if i >= 1 and i <= 6:
-            assert isinstance(parsed, datetime.datetime)
+            assert isinstance(parsed, datetime)
         else:
             assert isinstance(parsed, str)
 
 
 def test_json_default_datetime():
-    naive = datetime.datetime.now()  # noqa
+    naive = datetime.now()  # noqa
     local = tzoffset("Local", -8 * 3600)
     other = tzoffset("Other", 2 * 3600)
     data = dict(naive=naive, utc=utcnow(), withtz=naive.replace(tzinfo=other))
@@ -152,7 +151,7 @@ def test_json_default_datetime():
     assert jsondata.count("Z") == 1
     extracted = jsonutil.extract_dates(json.loads(jsondata))
     for dt in extracted.values():
-        assert isinstance(dt, datetime.datetime)
+        assert isinstance(dt, datetime)
         assert dt.tzinfo is not None
 
 
@@ -179,7 +178,7 @@ def test_json_default():
         (iter([1, 2]), [1, 2]),
         (MyFloat(), 3.14),
         (MyInt(), 389),
-        (datetime.date(2025, 4, 8), "2025-04-08"),
+        (date(2025, 4, 8), "2025-04-08"),
     ]
 
     for val, jval in pairs:
