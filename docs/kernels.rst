@@ -235,6 +235,13 @@ JSON serialised dictionary containing the following keys and values:
     keys from its connection file. Required when
     ``KernelManager.transport_encryption`` is ``'required'``, and used as a
     gate when it is ``'auto'``. See :ref:`security` for details.
+
+  JupyterLab also recognises the optional boolean ``debugger`` flag in
+  ``metadata``. Set ``"metadata": {"debugger": true}`` in ``kernel.json``
+  to advertise that a kernel supports the Jupyter debugging protocol
+  to JupyterLab. This flag does not implement debugging in the kernel itself.
+  It is separate from the runtime capability advertised in the
+  :ref:`kernel_info_reply <msging_kernel_info>` message.
 - **kernel_protocol_version** (optional): A string indicating which version of the
   kernel protocol the kernel supports.
 
