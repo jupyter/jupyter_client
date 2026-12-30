@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from jupyter_client.kernelspec import KernelSpecManager
 from jupyter_client.kernelspecapp import (
     InstallKernelSpec,
     KernelSpecApp,
@@ -46,6 +47,19 @@ def test_kernelspec_sub_apps(jp_kernel_dir):
     app4.kernel_spec_manager.kernel_dirs.append(kernel_dir)
     specs = app4.start()
     assert specs is None
+
+
+def test_remove_kernelspec_answer_yes(jp_kernel_dir, echo_kernel_spec, monkeypatch):
+    def fail_on_prompt(prompt):
+        pytest.fail(f"Unexpected confirmation prompt: {prompt}")
+
+    monkeypatch.setattr("builtins.input", fail_on_prompt)
+    manager = KernelSpecManager(kernel_dirs=[str(jp_kernel_dir)])
+    app = RemoveKernelSpec(kernel_spec_manager=manager)
+    app.initialize(["-y", "echo"])
+    app.start()
+
+    assert not Path(echo_kernel_spec).exists()
 
 
 def test_kernelspec_app():
