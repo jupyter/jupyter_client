@@ -256,7 +256,7 @@ def find_connection_file(
     for p in path:
         matches.extend(glob.glob(os.path.join(p, pat)))
 
-    matches = [os.path.abspath(m) for m in matches]
+    matches = [os.path.abspath(m) for m in matches if os.path.isfile(m)]
     if not matches:
         msg = f"Could not find {filename!r} in {path!r}"
         raise OSError(msg)
