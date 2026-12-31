@@ -174,6 +174,24 @@ def test_find_connection_file_skips_directories(tmp_path):
         connect.find_connection_file("kernel-*.json", path=str(tmp_path))
 
 
+@pytest.mark.parametrize("query", ["kernel-*.json", "kernel-"])
+def test_find_connection_file_with_mixed_matches(tmp_path, query):
+    """A newer directory must not shadow a valid file in another search path."""
+    first = tmp_path / "first"
+    second = tmp_path / "second"
+    first.mkdir()
+    second.mkdir()
+    connection = first / "kernel-real.json"
+    connection.write_text("{}", encoding="utf-8")
+    directory = second / "kernel-dir.json"
+    directory.mkdir()
+    os.utime(connection, (1000000000, 1000000000))
+
+    result = connect.find_connection_file(query, path=[str(first), str(second)])
+
+    assert result == str(connection)
+
+
 def test_find_connection_file():
     with TemporaryDirectory() as d:
         cf = "kernel.json"
