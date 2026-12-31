@@ -167,6 +167,13 @@ def test_load_connection_info():
     assert client.ip == info["ip"]
 
 
+def test_find_connection_file_skips_directories(tmp_path):
+    """A directory matching the glob is not a connection file."""
+    (tmp_path / "kernel-dir.json").mkdir()
+    with pytest.raises(OSError, match="Could not find"):
+        connect.find_connection_file("kernel-*.json", path=str(tmp_path))
+
+
 def test_find_connection_file():
     with TemporaryDirectory() as d:
         cf = "kernel.json"
