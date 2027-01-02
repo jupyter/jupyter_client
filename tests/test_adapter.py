@@ -347,6 +347,33 @@ class V5toV4TestCase(AdapterTest):
         self.assertEqual(v4c["matched_text"], "a.is")
         self.assertEqual(v4c["matches"], v5c["matches"])
 
+    def test_complete_reply_empty_matches(self):
+        msg = self.msg(
+            "complete_reply",
+            {
+                "cursor_start": 0,
+                "cursor_end": 0,
+                "matches": [],
+                "metadata": {},
+            },
+        )
+        _v5, v4 = self.adapt(msg)
+        self.assertEqual(v4["content"]["matched_text"], "")
+        self.assertEqual(v4["content"]["matches"], [])
+
+        msg_none_cursors = self.msg(
+            "complete_reply",
+            {
+                "cursor_start": None,
+                "cursor_end": None,
+                "matches": [],
+                "metadata": {},
+            },
+        )
+        _v5_none, v4_none = self.adapt(msg_none_cursors)
+        self.assertEqual(v4_none["content"]["matched_text"], "")
+        self.assertEqual(v4_none["content"]["matches"], [])
+
     def test_inspect_request(self):
         msg = self.msg(
             "inspect_request",
