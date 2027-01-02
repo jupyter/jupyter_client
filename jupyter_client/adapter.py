@@ -185,8 +185,12 @@ class V5toV4(Adapter):
         content = msg["content"]
         cursor_start = content.pop("cursor_start")
         cursor_end = content.pop("cursor_end")
-        match_len = cursor_end - cursor_start
-        content["matched_text"] = content["matches"][0][:match_len]
+        matches = content["matches"]
+        if matches and cursor_start is not None and cursor_end is not None:
+            match_len = cursor_end - cursor_start
+            content["matched_text"] = matches[0][:match_len]
+        else:
+            content["matched_text"] = ""
         content.pop("metadata", None)
         return msg
 
